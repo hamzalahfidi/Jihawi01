@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة الجهوي - الأولى باك</title>
+  <style>
+    :root {
+      --primary: #2c3e50;
+      --accent: #3498db;
+      --bg: #f8f9fa;
+      --card-bg: #ffffff;
+      --text: #333333;
+      --arabic: #e74c3c;
+      --social: #f39c12;
+      --islamic: #2ecc71;
+      --french: #9b59b6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 20px; }
+    header { text-align: center; padding: 30px 0; background: linear-gradient(135deg, var(--primary), #1a252f); color: white; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    header h1 { font-size: 2rem; margin-bottom: 10px; }
+    .nav-subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 15px; margin-bottom: 30px; }
+    .nav-btn { padding: 15px; border: none; border-radius: 8px; background: var(--card-bg); color: var(--primary); font-weight: bold; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; font-size: 1rem; }
+    .nav-btn:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+    .nav-btn.active[data-subject="all"] { background: var(--primary); color: white; }
+    .nav-btn.active[data-subject="arabic"] { background: var(--arabic); color: white; }
+    .nav-btn.active[data-subject="social"] { background: var(--social); color: white; }
+    .nav-btn.active[data-subject="islamic"] { background: var(--islamic); color: white; }
+    .nav-btn.active[data-subject="french"] { background: var(--french); color: white; }
+    
+    .lessons-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    .lesson-card { background: var(--card-bg); border-radius: 10px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-top: 5px solid var(--primary); transition: transform 0.3s; display: flex; flex-direction: column; justify-content: space-between; }
+    .lesson-card:hover { transform: translateY(-5px); }
+    .lesson-card.arabic { border-top-color: var(--arabic); }
+    .lesson-card.social { border-top-color: var(--social); }
+    .lesson-card.islamic { border-top-color: var(--islamic); }
+    .lesson-card.french { border-top-color: var(--french); }
+    
+    .subject-badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; color: white; font-weight: bold; margin-bottom: 10px; }
+    .arabic .subject-badge { background: var(--arabic); }
+    .social .subject-badge { background: var(--social); }
+    .islamic .subject-badge { background: var(--islamic); }
+    .french .subject-badge { background: var(--french); }
+    
+    .lesson-title { font-size: 1.2rem; color: var(--primary); margin-bottom: 10px; font-weight: bold; }
+    .lesson-desc { font-size: 0.9rem; color: #666; margin-bottom: 15px; line-height: 1.5; }
+    .lesson-meta { font-size: 0.8rem; color: #999; margin-bottom: 15px; display: flex; justify-content: space-between; }
+    .download-btn { display: block; text-align: center; background: var(--accent); color: white; padding: 10px; border-radius: 6px; text-decoration: none; font-weight: bold; transition: background 0.2s; }
+    .download-btn:hover { background: #2980b9; }
+    .loading, .empty { text-align: center; grid-column: 1 / -1; padding: 4px; color: #666; font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>منصة الاستعداد للامتحان الجهوي</h1>
+    <p>دروس، ملخصات، وامتحانات بصيغة PDF لطلاب الأولى بكالوريا</p>
+  </header>
+
+  <div class="nav-subjects">
+    <button class="nav-btn active" data-subject="all">كل المواد</button>
+    <button class="nav-btn" data-subject="arabic">اللغة العربية</button>
+    <button class="nav-btn" data-subject="social">الاجتماعيات</button>
+    <button class="nav-btn" data-subject="islamic">التربية الإسلامية</button>
+    <button class="nav-btn" data-subject="french">اللغة الفرنسية</button>
+  </div>
+
+  <div class="lessons-grid" id="lessons-container">
+    <div class="loading">جاري تحميل الدروس من السيرفر...</div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBmPUpYDmK4F8piVub6_u8M7mva0-7xIqw",
+      authDomain: "jihawi-4d08b.firebaseapp.com",
+      projectId: "jihawi-4d08b",
+      storageBucket: "jihawi-4d08b.firebasestorage.app",
+      messagingSenderId: "397516408809",
+      appId: "1:397516408809:web:0af51309b560e5794a2d78"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let allLessons = [];
+    const subjectNames = { arabic: 'اللغة العربية', social: 'الاجتماعيات', islamic: 'التربية الإسلامية', french: 'اللغة الفرنسية' };
+
+    async function loadLessons() {
+      const container = document.getElementById('lessons-container');
+      try {
+        const querySnapshot = await getDocs(collection(db, "lessons"));
+        allLessons = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderLessons('all');
+      } catch (error) {
+        console.error("Error loading lessons:", error);
+        container.innerHTML = '<div class="empty">❌ حدث خطأ أثناء جلب البيانات من السيرفر.</div>';
+      }
+    }
+
+    function renderLessons(subjectFilter) {
+      const container = document.getElementById('lessons-container');
+      container.innerHTML = '';
+      
+      const filtered = subjectFilter === 'all' ? allLessons : allLessons.filter(l => l.subject === subjectFilter);
+      
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="empty">📭 لا توجد دروس مضافة في هذه المادة حالياً.</div>';
+        return;
+      }
+
+      filtered.forEach(lesson => {
+        const card = document.createElement('div');
+        card.className = `lesson-card ${lesson.subject}`;
+        card.innerHTML = `
+          <div>
+            <span class="subject-badge">${subjectNames[lesson.subject] || lesson.subject}</span>
+            <div class="lesson-title">${lesson.title}</div>
+            <div class="lesson-desc">${lesson.desc || 'لا يوجد وصف متاح لهذا الدرس.'}</div>
+          </div>
+          <div>
+            <div class="lesson-meta">
+              <span>📅 ${lesson.date || ''}</span>
+              <span>💾 ${formatSize(lesson.size)}</span>
+            </div>
+            <a href="${lesson.data}" target="_blank" class="download-btn">📥 تحميل PDF</a>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return 'غير معروف';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+      return (bytes/1048576).toFixed(1) + ' MB';
+    }
+
+    // ربط أزرار الفلترة
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        renderLessons(e.target.getAttribute('data-subject'));
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', loadLessons);
+  </script>
+</body>
+</html>
